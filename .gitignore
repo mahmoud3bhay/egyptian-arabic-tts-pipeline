@@ -18,8 +18,7 @@ env/
 data/
 *.jsonl
 *.parquet
-*.wav
-*.mp3
+
 
 # Logs
 *.log
