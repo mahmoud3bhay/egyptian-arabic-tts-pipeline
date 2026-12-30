@@ -1,4 +1,138 @@
+x-airflow-common: &airflow-common
+  image: egyptian-tts-airflow:3.4.1
+  build:
+    context: .
+    dockerfile: airflow/Dockerfile
+  user: "${AIRFLOW_UID:-50000}:0"
+
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:${AIRFLOW_DB_PASSWORD}@airflow-postgres/airflow
+
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__PARALLELISM: "2"
+
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin"
+
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET}
+
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+
+  volumes:
+    - airflow_data:/opt/airflow
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/logs:/opt/airflow/logs
+    - ./airflow/plugins:/opt/airflow/plugins
+    - ./airflow/config:/opt/airflow/config
+
+  restart: unless-stopped
+
 services:
+  # ==========================================
+  # AIRFLOW METADATA DATABASE
+  # ==========================================
+
+  airflow-postgres:
+    image: postgres:16
+    container_name: airflow-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ==========================================
+  # AIRFLOW INITIALIZATION
+  # ==========================================
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: airflow-init
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+    command:
+      - bash
+      - -c
+      - airflow db migrate
+    restart: "no"
+
+  # ==========================================
+  # AIRFLOW API SERVER
+  # ==========================================
+
+  airflow-apiserver:
+    <<: *airflow-common
+    container_name: airflow-apiserver
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    ports:
+      - "8082:8080"
+    command: api-server
+
+  # ==========================================
+  # AIRFLOW SCHEDULER
+  # ==========================================
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: airflow-scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: scheduler
+    volumes:
+      - airflow_data:/opt/airflow
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./airflow/plugins:/opt/airflow/plugins
+      - ./airflow/config:/opt/airflow/config
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # ==========================================
+  # AIRFLOW DAG PROCESSOR
+  # ==========================================
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    container_name: airflow-dag-processor
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: dag-processor
+
+  tts:
+    build:
+      context: .
+      dockerfile: tts/Dockerfile
+    container_name: egyptian-tts-generator
+    hostname: tts
+    depends_on:
+      - namenode
+      - datanode
+    working_dir: /app
+    volumes:
+      - .:/app
+      - tts_model_cache:/models
+      - ./spark/conf/hadoop:/opt/hadoop/conf:ro
+    environment:
+      HF_HOME: /models/huggingface
+      HADOOP_CONF_DIR: /opt/hadoop/conf
+    gpus: all
+    shm_size: "2gb"
+    command: tail -f /dev/null
   spark-master:
     image: apache/spark:3.5.7-scala2.12-java17-python3-ubuntu
     container_name: spark-master
@@ -93,3 +227,7 @@ services:
 volumes:
   namenode_data:
   datanode_data:
+  tts_model_cache:
+
+  airflow_data:
+  airflow_postgres_data:

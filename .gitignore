@@ -8,9 +8,9 @@ __pycache__/
 venv/
 .venv/
 env/
+.venv-tts/
 
 # Environment variables and secrets
-.env
 .env.*
 !.env.example
 
@@ -36,3 +36,8 @@ Thumbs.db
 # Temporary files
 tmp/
 temp/
+
+.env
+airflow/logs/
+airflow/config/*
+airflow/simple_auth_manager_passwords.json.generated

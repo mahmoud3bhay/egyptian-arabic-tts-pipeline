@@ -765,7 +765,27 @@ segments_silver_df.write \
 print("\nSilver data successfully written to HDFS:")
 print(SILVER_PATH)
 
+# ==========================================
+#  Final Silver Dataset Verification
+# ==========================================
 
+silver_df = spark.read.parquet(
+    "hdfs://namenode:9000/data/silver/segments"
+)
+
+print("\nSilver dataset schema:")
+silver_df.printSchema()
+
+print("\nSample records:")
+silver_df.show(5, truncate=False)
+
+print("\nTotal records:", silver_df.count())
+
+print("Silver schema:")
+silver_df.printSchema()
+
+print("Silver sample:")
+silver_df.select("*").show(5, truncate=False)
 
 # ============================================================
 # M2.5.3 - Read Back and Validate Silver Data

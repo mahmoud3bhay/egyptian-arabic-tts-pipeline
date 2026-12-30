@@ -1,0 +1,8 @@
+voicetut-tts
+git+https://github.com/k2-fsa/OmniVoice.git
+hdfs
+pyarrow
+pandas
+soundfile
+faster-whisper
+jiwer
