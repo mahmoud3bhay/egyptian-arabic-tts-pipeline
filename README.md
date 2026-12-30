@@ -2,6 +2,11 @@
 
 An end-to-end data engineering project for collecting, processing, generating, evaluating, and organizing Egyptian Arabic speech data using distributed data processing, deep learning, and big data technologies.
 
+
+<img width="1672" height="941" alt="Egyptian Arabic TTS Data Pipeline (2)" src="https://github.com/user-attachments/assets/e2cd7e6c-39e7-4657-a702-0a92e2f6edbb" />
+
+
+
 ## 1. Project Overview
 
 ### What is this project?
